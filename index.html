@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Count With Me! 🎈</title>
+<style>
+  /* ---------- Base / layout ---------- */
+  :root {
+    --bg1: #ffe4ec;
+    --bg2: #e0f3ff;
+    --ink: #3a3a5a;
+    --shadow: rgba(60, 40, 90, 0.25);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-size: 200% 200%;
+    animation: bgshift 18s ease infinite;
+  }
+  @keyframes bgshift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: max(env(safe-area-inset-top), 16px) 16px 16px;
+  }
+  .screen.active { display: flex; }
+
+  h1.title {
+    font-size: clamp(2rem, 9vw, 4rem);
+    margin: 0.3em 0 0.1em;
+    text-align: center;
+    color: #ff5fa2;
+    text-shadow: 2px 3px 0 #fff, 4px 6px 0 var(--shadow);
+  }
+  .subtitle {
+    font-size: clamp(1rem, 4vw, 1.4rem);
+    margin: 0 0 0.6em;
+    opacity: 0.8;
+  }
+
+  /* ---------- Big friendly buttons ---------- */
+  .btn {
+    border: none;
+    border-radius: 28px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 8px 0 var(--shadow), 0 12px 22px rgba(0,0,0,0.12);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    color: #fff;
+    line-height: 1.1;
+  }
+  .btn:active {
+    transform: translateY(6px);
+    box-shadow: 0 2px 0 var(--shadow), 0 4px 10px rgba(0,0,0,0.12);
+  }
+
+  /* Home menu */
+  .menu {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: min(440px, 92vw);
+    margin-top: 8px;
+  }
+  .menu .btn {
+    font-size: clamp(1.4rem, 6vw, 2rem);
+    padding: 26px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    justify-content: center;
+  }
+  .btn-learn { background: linear-gradient(160deg, #ffb14e, #ff7a59); }
+  .btn-count { background: linear-gradient(160deg, #5ed0a8, #2bb673); }
+  .btn-quiz  { background: linear-gradient(160deg, #7aa8ff, #5f6bff); }
+
+  /* Range toggle */
+  .range-toggle {
+    display: flex;
+    gap: 10px;
+    margin-top: 26px;
+    background: rgba(255,255,255,0.55);
+    padding: 8px;
+    border-radius: 22px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.08);
+  }
+  .range-toggle button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: clamp(1rem, 4vw, 1.3rem);
+    padding: 12px 22px;
+    border-radius: 16px;
+    color: #7a6b8a;
+    cursor: pointer;
+  }
+  .range-toggle button.sel {
+    background: #fff;
+    color: #ff5fa2;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+  }
+
+  /* ---------- Top bar (in-game) ---------- */
+  .topbar {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .icon-btn {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    border: none;
+    background: #fff;
+    font-size: 1.8rem;
+    cursor: pointer;
+    box-shadow: 0 5px 0 var(--shadow);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--shadow); }
+  .topbar .hint {
+    font-size: clamp(1rem, 4.5vw, 1.6rem);
+    font-weight: bold;
+    text-align: center;
+    flex: 1;
+  }
+
+  /* ---------- Learn: number grid ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    width: 100%;
+    max-width: 620px;
+    margin-top: 6px;
+    overflow-y: auto;
+    padding: 4px;
+  }
+  .grid.cols4 { grid-template-columns: repeat(4, 1fr); max-width: 520px; }
+  .numcell {
+    aspect-ratio: 1 / 1;
+    border-radius: 22px;
+    font-size: clamp(1.6rem, 8vw, 3rem);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 0 var(--shadow);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+  .numcell:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--shadow); }
+
+  /* ---------- Reveal overlay (the star of Learn mode) ---------- */
+  .reveal {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(3px);
+    z-index: 30;
+    cursor: pointer;
+  }
+  .reveal.active { display: flex; }
+  .reveal .big-num {
+    font-size: clamp(7rem, 36vw, 16rem);
+    font-weight: bold;
+    line-height: 0.9;
+    color: #ff5fa2;
+    text-shadow: 3px 4px 0 #fff, 7px 9px 0 var(--shadow);
+    animation: pop 0.4s ease;
+  }
+  .reveal .objects {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(2px, 1.5vw, 12px);
+    max-width: 90vw;
+    margin-top: 10px;
+  }
+  .obj {
+    font-size: clamp(1.6rem, 8vw, 3.4rem);
+    opacity: 0;
+    transform: scale(0);
+    animation: popin 0.35s ease forwards;
+  }
+  .obj.counting { animation: bounce 0.45s ease; }
+  .reveal .word {
+    margin-top: 8px;
+    font-size: clamp(1.4rem, 7vw, 2.6rem);
+    font-weight: bold;
+    color: #2bb673;
+  }
+  .reveal .tap-hint {
+    position: absolute;
+    bottom: 26px;
+    font-size: 1.1rem;
+    opacity: 0.55;
+  }
+
+  /* ---------- Count mode ---------- */
+  .count-stage {
+    flex: 1;
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: clamp(6px, 2vw, 18px);
+    padding: 10px;
+  }
+  .count-obj {
+    font-size: clamp(2.2rem, 11vw, 4.5rem);
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.2s ease;
+    animation: popin 0.3s ease both;
+    position: relative;
+  }
+  .count-obj.done { filter: saturate(0.4) brightness(1.05); transform: scale(0.9); }
+  .count-obj .tag {
+    position: absolute;
+    top: -14px; right: -10px;
+    background: #ff5fa2;
+    color: #fff;
+    font-size: 1.1rem;
+    min-width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+  }
+  .count-readout {
+    font-size: clamp(2rem, 10vw, 4rem);
+    font-weight: bold;
+    color: #2bb673;
+    min-height: 1.2em;
+  }
+
+  /* ---------- Quiz mode ---------- */
+  .quiz-prompt {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: 100%;
+  }
+  .quiz-objects {
+    font-size: clamp(2rem, 9vw, 3.6rem);
+    text-align: center;
+    max-width: 90vw;
+    line-height: 1.3;
+  }
+  .quiz-choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .choice {
+    width: clamp(80px, 24vw, 130px);
+    height: clamp(80px, 24vw, 130px);
+    border-radius: 26px;
+    font-size: clamp(2.4rem, 11vw, 4rem);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 7px 0 var(--shadow);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--shadow); }
+  .choice.wrong { animation: shake 0.4s ease; }
+  .choice.right { animation: pop 0.5s ease; }
+
+  /* ---------- Animations ---------- */
+  @keyframes pop    { 0%{transform:scale(0.4);} 60%{transform:scale(1.15);} 100%{transform:scale(1);} }
+  @keyframes popin  { 0%{opacity:0;transform:scale(0);} 70%{opacity:1;transform:scale(1.2);} 100%{opacity:1;transform:scale(1);} }
+  @keyframes bounce { 0%{transform:translateY(0) scale(1);} 40%{transform:translateY(-22px) scale(1.25);} 100%{transform:translateY(0) scale(1);} }
+  @keyframes shake  { 0%,100%{transform:translateX(0);} 20%{transform:translateX(-10px);} 40%{transform:translateX(10px);} 60%{transform:translateX(-8px);} 80%{transform:translateX(8px);} }
+
+  /* ---------- Confetti ---------- */
+  .confetti {
+    position: fixed;
+    top: -40px;
+    font-size: 1.8rem;
+    pointer-events: none;
+    z-index: 100;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0.9; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- HOME -->
+  <section id="home" class="screen active">
+    <h1 class="title">Count With Me!</h1>
+    <p class="subtitle">Pick a game 👇</p>
+    <div class="menu">
+      <button class="btn btn-learn" data-mode="learn">🔢 Learn the Numbers</button>
+      <button class="btn btn-count" data-mode="count">🍎 Count the Things</button>
+      <button class="btn btn-quiz"  data-mode="quiz">🌟 Find the Number</button>
+    </div>
+    <div class="range-toggle" id="rangeToggle">
+      <button data-max="10" class="sel">1 – 10</button>
+      <button data-max="20">1 – 20</button>
+    </div>
+  </section>
+
+  <!-- LEARN -->
+  <section id="learn" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-home>🏠</button>
+      <div class="hint">Tap a number!</div>
+      <button class="icon-btn" id="learnReplay" style="visibility:hidden">🔁</button>
+    </div>
+    <div class="grid" id="numGrid"></div>
+    <div class="reveal" id="reveal">
+      <div class="big-num" id="revealNum">1</div>
+      <div class="objects" id="revealObjs"></div>
+      <div class="word" id="revealWord">one</div>
+      <div class="tap-hint">Tap anywhere for the next ➡️</div>
+    </div>
+  </section>
+
+  <!-- COUNT -->
+  <section id="count" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-home>🏠</button>
+      <div class="hint" id="countHint">Tap each one to count!</div>
+      <button class="icon-btn" id="countNew">🎲</button>
+    </div>
+    <div class="count-stage" id="countStage"></div>
+    <div class="count-readout" id="countReadout"></div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-home>🏠</button>
+      <div class="hint" id="quizScore">⭐ 0</div>
+      <button class="icon-btn" id="quizReplay">🔁</button>
+    </div>
+    <div class="quiz-prompt">
+      <div class="quiz-objects" id="quizObjects"></div>
+      <div class="quiz-choices" id="quizChoices"></div>
+    </div>
+  </section>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   Count With Me! — a numbers game for very young children.
+   Single-file, no dependencies. Everything is spoken aloud because the
+   player can't read yet. State is intentionally tiny.
+   ========================================================================= */
+
+const state = {
+  max: 10,          // 10 or 20
+  mode: "home",
+};
+
+// Number words so the on-screen label matches the spoken word.
+const WORDS = ["zero","one","two","three","four","five","six","seven","eight","nine","ten",
+  "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+
+// Cheerful, high-contrast object themes. One is chosen per reveal/round.
+const THEMES = ["🎈","⭐","🍎","🦆","🐤","🌸","🍓","🐠","🦋","🚗","🍪","🐱","🌟","🦄","🍩","⚽"];
+
+// Rotating button colors so the grid feels playful, not clinical.
+const COLORS = ["#ff7a59","#2bb673","#5f6bff","#ff5fa2","#ffb14e","#00b8d4","#9c5fff","#ff6b6b"];
+
+const $  = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const rand = (n) => Math.floor(Math.random() * n);
+const pick = (arr) => arr[rand(arr.length)];
+
+/* ---------------- Speech ---------------- */
+// Voices load asynchronously in most browsers, so we cache a friendly one
+// once they're ready and re-pick on the 'voiceschanged' event.
+let preferredVoice = null;
+function chooseVoice() {
+  const voices = speechSynthesis.getVoices();
+  if (!voices.length) return;
+  // Prefer a clear English voice; many systems ship "Samantha" / "Google US English".
+  preferredVoice =
+    voices.find(v => /samantha|google us english|karen|moira|female/i.test(v.name)) ||
+    voices.find(v => v.lang && v.lang.startsWith("en")) ||
+    voices[0];
+}
+if ("speechSynthesis" in window) {
+  chooseVoice();
+  speechSynthesis.onvoiceschanged = chooseVoice;
+}
+
+function speak(text, { rate = 0.85, pitch = 1.15, then } = {}) {
+  if (!("speechSynthesis" in window)) { if (then) then(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  if (preferredVoice) u.voice = preferredVoice;
+  u.rate = rate; u.pitch = pitch;
+  if (then) u.onend = then;
+  speechSynthesis.speak(u);
+}
+
+/* ---------------- Screen switching ---------------- */
+function show(id) {
+  $$(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  state.mode = id;
+  speechSynthesis.cancel();
+}
+
+/* ---------------- HOME ---------------- */
+$$(".menu .btn").forEach(b => {
+  b.addEventListener("click", () => {
+    const mode = b.dataset.mode;
+    if (mode === "learn") startLearn();
+    if (mode === "count") startCount();
+    if (mode === "quiz")  startQuiz();
+  });
+});
+
+$("#rangeToggle").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  state.max = parseInt(btn.dataset.max, 10);
+  $$("#rangeToggle button").forEach(x => x.classList.toggle("sel", x === btn));
+  speak(state.max === 20 ? "Numbers up to twenty!" : "Numbers up to ten!");
+});
+
+$$("[data-home]").forEach(b => b.addEventListener("click", () => { hideReveal(); show("home"); }));
+
+/* =========================================================================
+   MODE 1 — LEARN: a grid of numbers. Tap one to see the numeral, see that
+   many objects appear, and hear it counted out loud.
+   ========================================================================= */
+function startLearn() {
+  const grid = $("#numGrid");
+  grid.innerHTML = "";
+  grid.classList.toggle("cols4", state.max === 20);
+  for (let n = 1; n <= state.max; n++) {
+    const cell = document.createElement("div");
+    cell.className = "numcell";
+    cell.textContent = n;
+    cell.style.background = COLORS[(n - 1) % COLORS.length];
+    cell.addEventListener("click", () => revealNumber(n));
+    grid.appendChild(cell);
+  }
+  show("learn");
+  speak("Tap a number!");
+}
+
+function revealNumber(n) {
+  const reveal = $("#reveal");
+  const objWrap = $("#revealObjs");
+  $("#revealNum").textContent = n;
+  $("#revealWord").textContent = WORDS[n];
+  objWrap.innerHTML = "";
+
+  const emoji = pick(THEMES);
+  const objs = [];
+  for (let i = 0; i < n; i++) {
+    const o = document.createElement("span");
+    o.className = "obj";
+    o.textContent = emoji;
+    o.style.animationDelay = (i * 0.08) + "s";
+    objWrap.appendChild(o);
+    objs.push(o);
+  }
+  reveal.classList.add("active");
+
+  // Say the number, then count each object aloud while bouncing it.
+  speak(String(n), { then: () => countObjectsAloud(objs, 0) });
+}
+
+function countObjectsAloud(objs, i) {
+  if (state.mode !== "learn" || !$("#reveal").classList.contains("active")) return;
+  if (i >= objs.length) return;
+  objs[i].classList.add("counting");
+  speak(WORDS[i + 1], { rate: 0.95, then: () => {
+    objs[i].classList.remove("counting");
+    setTimeout(() => countObjectsAloud(objs, i + 1), 120);
+  }});
+}
+
+function hideReveal() { $("#reveal").classList.remove("active"); speechSynthesis.cancel(); }
+
+// Tap anywhere on the reveal to advance to the next number (wraps around).
+$("#reveal").addEventListener("click", () => {
+  const current = parseInt($("#revealNum").textContent, 10);
+  const next = current >= state.max ? 1 : current + 1;
+  revealNumber(next);
+});
+
+/* =========================================================================
+   MODE 2 — COUNT: a random number of objects appear. The child taps each
+   one; it gets a number tag and is spoken. At the end we announce the total.
+   ========================================================================= */
+let countTarget = 0, countSoFar = 0;
+
+function startCount() { show("count"); newCountRound(); }
+
+function newCountRound() {
+  countTarget = 1 + rand(state.max);
+  countSoFar = 0;
+  const stage = $("#countStage");
+  const emoji = pick(THEMES);
+  stage.innerHTML = "";
+  $("#countReadout").textContent = "";
+  $("#countHint").textContent = "Tap each one!";
+  for (let i = 0; i < countTarget; i++) {
+    const o = document.createElement("div");
+    o.className = "count-obj";
+    o.textContent = emoji;
+    o.style.animationDelay = (i * 0.05) + "s";
+    o.addEventListener("click", () => tapCountObject(o));
+    stage.appendChild(o);
+  }
+  speak("How many? Tap each one!");
+}
+
+function tapCountObject(o) {
+  if (o.classList.contains("done")) return;
+  countSoFar++;
+  o.classList.add("done");
+  const tag = document.createElement("span");
+  tag.className = "tag";
+  tag.textContent = countSoFar;
+  o.appendChild(tag);
+  $("#countReadout").textContent = countSoFar;
+
+  if (countSoFar < countTarget) {
+    speak(WORDS[countSoFar], { rate: 0.95 });
+  } else {
+    // All counted — celebrate and say the total.
+    speak(WORDS[countSoFar], { rate: 0.95, then: () => {
+      $("#countReadout").textContent = "🎉 " + countTarget + " 🎉";
+      $("#countHint").textContent = "You counted " + countTarget + "!";
+      speak("Yay! " + countTarget + "!", { pitch: 1.3 });
+      confettiBurst();
+    }});
+  }
+}
+
+$("#countNew").addEventListener("click", newCountRound);
+
+/* =========================================================================
+   MODE 3 — QUIZ: "Find the number N." Shows N objects + a few number
+   choices. Correct = celebrate + new round. Wrong = gentle nudge, try again.
+   No score is ever lost; this is encouragement only.
+   ========================================================================= */
+let quizAnswer = 0, quizScore = 0;
+
+function startQuiz() { quizScore = 0; updateQuizScore(); show("quiz"); newQuizRound(); }
+function updateQuizScore() { $("#quizScore").textContent = "⭐ " + quizScore; }
+
+function newQuizRound() {
+  quizAnswer = 1 + rand(state.max);
+  const emoji = pick(THEMES);
+
+  // Show the quantity so kids can also count to find the answer.
+  $("#quizObjects").textContent = emoji.repeat(quizAnswer);
+
+  // Build a small set of choices including the answer.
+  const choiceCount = state.max <= 10 ? 3 : 4;
+  const set = new Set([quizAnswer]);
+  while (set.size < choiceCount) set.add(1 + rand(state.max));
+  const choices = Array.from(set).sort(() => Math.random() - 0.5);
+
+  const wrap = $("#quizChoices");
+  wrap.innerHTML = "";
+  choices.forEach((c, i) => {
+    const btn = document.createElement("div");
+    btn.className = "choice";
+    btn.textContent = c;
+    btn.style.background = COLORS[i % COLORS.length];
+    btn.addEventListener("click", () => answerQuiz(c, btn));
+    wrap.appendChild(btn);
+  });
+
+  askQuiz();
+}
+
+function askQuiz() { speak("Can you find the number " + quizAnswer + "?", { rate: 0.85 }); }
+
+function answerQuiz(choice, btn) {
+  if (choice === quizAnswer) {
+    btn.classList.add("right");
+    quizScore++;
+    updateQuizScore();
+    confettiBurst();
+    speak("Yes! That's " + quizAnswer + "! Great job!", { pitch: 1.3, then: () => {
+      setTimeout(newQuizRound, 700);
+    }});
+  } else {
+    btn.classList.add("wrong");
+    setTimeout(() => btn.classList.remove("wrong"), 450);
+    speak("Oops, that's " + choice + ". Try again! Find " + quizAnswer + ".", { rate: 0.85 });
+  }
+}
+
+$("#quizReplay").addEventListener("click", askQuiz);
+
+/* ---------------- Confetti (pure DOM, no libraries) ---------------- */
+function confettiBurst() {
+  const emojis = ["🎉","⭐","🎈","✨","🌈","💫","🎊"];
+  for (let i = 0; i < 26; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.textContent = pick(emojis);
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.animationDuration = (1.4 + Math.random() * 1.4) + "s";
+    c.style.animationDelay = (Math.random() * 0.3) + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 3200);
+  }
+}
+
+/* On first user gesture, "warm up" speech (browsers block audio until then). */
+window.addEventListener("pointerdown", function warm() {
+  if ("speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0; speechSynthesis.speak(u);
+  }
+  window.removeEventListener("pointerdown", warm);
+}, { once: true });
+</script>
+</body>
+</html>
